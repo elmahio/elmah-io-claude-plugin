@@ -18,8 +18,16 @@ jobs:
       - name: Install claude CLI
         run: npm install -g @anthropic-ai/claude-code
 
+      # privacyPolicyUrl is not a Claude Code field, but the plugin directory reads it for the
+      # listing, so that one warning is expected. Any other warning or error fails the job.
       - name: Validate the plugin
-        run: claude plugin validate . --strict
+        run: |
+          claude plugin validate . | tee validate.txt
+          if grep '^❯' validate.txt | grep -v privacyPolicyUrl; then
+            echo "Unexpected validation warnings above"
+            exit 1
+          fi
+          rm validate.txt
 
       # The Claude plugin directory refuses scripts, programs and package files from organizations
       # that aren't Verified. It accepts Markdown, text, JSON, YAML and common image types.
