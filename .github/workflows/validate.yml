@@ -45,3 +45,26 @@ jobs:
         run: |
           test -n "$(ls skills/*/SKILL.md 2>/dev/null)" || { echo "No skills found; has the sync run?"; exit 1; }
           test -n "$(ls agents/*.md 2>/dev/null)" || { echo "No agents found; has the sync run?"; exit 1; }
+
+  # skills/ and agents/ are copied from elmah-io-ai-plugin and overwritten on every sync.
+  # The sync pushes straight to main, so only pull requests can touch them by mistake.
+  shared-folders:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Do not edit skills or agents here
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          changed=$(git diff --name-only "origin/$BASE...$HEAD_SHA" -- skills agents)
+          if [ -n "$changed" ]; then
+            echo "These files are copied from https://github.com/elmahio/elmah-io-ai-plugin and are overwritten on the next sync."
+            echo "Make the change there instead:"
+            echo "$changed"
+            exit 1
+          fi
