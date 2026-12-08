@@ -1,0 +1,39 @@
+name: Validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install claude CLI
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Validate the plugin
+        run: claude plugin validate . --strict
+
+      # The Claude plugin directory refuses scripts, programs and package files from organizations
+      # that aren't Verified. It accepts Markdown, text, JSON, YAML and common image types.
+      - name: Only directory-safe file types
+        run: |
+          bad=$(git ls-files | grep -vEi '\.(md|txt|json|ya?ml|png|jpe?g|gif|webp|ico)$|^LICENSE$' || true)
+          if [ -n "$bad" ]; then echo "Files the directory refuses:"; echo "$bad"; exit 1; fi
+
+      # The directory also refuses these agent frontmatter keys from unverified organizations.
+      - name: Agent frontmatter keys
+        run: |
+          if grep -nE '^(tools|background):' agents/*.md; then echo "Remove tools/background from the agent frontmatter"; exit 1; fi
+
+      - name: Skills and agents are present
+        run: |
+          test -n "$(ls skills/*/SKILL.md 2>/dev/null)" || { echo "No skills found; has the sync run?"; exit 1; }
+          test -n "$(ls agents/*.md 2>/dev/null)" || { echo "No agents found; has the sync run?"; exit 1; }
